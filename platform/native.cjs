@@ -22,6 +22,7 @@ async function main(){
    // Materialize the committed source in a separate disposable reference schema.
    // Neither an authoring target nor a deployed target can define the expectation.
    const reference='E21_B'+crypto.randomBytes(5).toString('hex').toUpperCase()+suite.toUpperCase(),password='Aa1_'+crypto.randomBytes(20).toString('hex');let ref,c,made=false;
+   if(process.env.GITHUB_ACTIONS==='true')console.log('::add-mask::'+password);
    try{
     admin(`create user ${reference} identified by "${password}" quota 100m on users;\ngrant create session,create table,create procedure,create view,create trigger,create synonym,create sequence to ${reference};`);made=true;
     ref=await db.getConnection({user:reference,password,connectString:'127.0.0.1:1521/FREEPDB1'});ref.callTimeout=60000;
@@ -32,7 +33,8 @@ async function main(){
     const definition=await definitions(ref),sha256=definitionHash(definition);c=await connect(schema);
     const authoredDefinition=await productionDigest(c);if(authoredDefinition!==sha256)throw Error('Native authored definitions differ from independent committed-source reference: '+suite);
     suites[suite]={sha256,definition,referenceConstruction:'Fresh separate Oracle schema from recorded candidate production fixture files and declared qualification table change',referenceSchema:reference,authoredDefinition};
-   }finally{if(c)await c.close();if(ref)await ref.close();if(made)admin(`drop user ${reference} cascade;`);}
+   }catch(error){throw Error(error.message.replaceAll(password,'[REDACTED]'));}
+   finally{if(c)await c.close();if(ref)await ref.close();if(made)admin(`drop user ${reference} cascade;`);}
   }
   fs.writeFileSync(target,JSON.stringify({method:'independent committed-source authoring before native deployment',source:sel.candidate,inputs:sel.inputs,sourceExportCommit:git(path.join(tmp,'native'),'rev-parse','HEAD').trim(),phase,suites},null,2)+'\n',{flag:'wx'});
  }
