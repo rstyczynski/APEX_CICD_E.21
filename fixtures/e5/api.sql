@@ -5,10 +5,11 @@ end hello_entry_api;
 /
 create or replace package body hello_entry_api as
   function validation_error(p_text varchar2) return varchar2 is
+    l_text varchar2(32767):=trim(p_text);
   begin
-    if trim(p_text) is null then
+    if l_text is null then
       return 'Entry Text must have some value.';
-    elsif length(trim(p_text)) > 100 then
+    elsif length(l_text) > 100 then
       return 'Entry Text must not exceed 100 characters.';
     end if;
     return null;
@@ -24,7 +25,7 @@ create or replace package body hello_entry_api as
       raise_application_error(-20321, 'Active must be Y or N.');
     end if;
     insert into hello_entries(entry_text, active)
-      values (p_text, p_active) returning entry_id into p_id;
+      values (trim(p_text), p_active) returning entry_id into p_id;
   end;
 end hello_entry_api;
 /
