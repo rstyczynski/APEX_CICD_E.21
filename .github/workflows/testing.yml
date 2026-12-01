@@ -35,6 +35,7 @@ jobs:
       controller: ${{ steps.bind.outputs.controller }}
       base: ${{ steps.bind.outputs.base }}
       required: ${{ steps.bind.outputs.required }}
+      feedback: ${{ steps.selection.outputs.required }}
     env:
       ORACLE_CONTAINER: e21-db
     steps:
@@ -108,7 +109,24 @@ jobs:
       - name: Prepare isolated context application
         run: node controller/platform/prepare.cjs application
       - name: Explain selected dependencies
-        run: node controller/bin/apxTest.cjs run --base "$APXTEST_BASE" --explain
+        id: selection
+        run: |
+          node controller/bin/apxTest.cjs run --base "$APXTEST_BASE" --explain > "$RUNNER_TEMP/selection.json"
+          cat "$RUNNER_TEMP/selection.json"
+          required=$(node -p 'JSON.parse(require("fs").readFileSync(process.argv[1])).suites.join(",")' "$RUNNER_TEMP/selection.json")
+          echo "required=$required" >> "$GITHUB_OUTPUT"
+      - name: Execute selective PR feedback
+        if: github.event_name == 'pull_request_target' && steps.selection.outputs.required != ''
+        run: |
+          node controller/bin/apxTest.cjs run --base "$APXTEST_BASE" --out "$RUNNER_TEMP/apxTest-feedback"
+          node controller/bin/apxTest.cjs verify --evidence "$RUNNER_TEMP/apxTest-feedback/evidence.json" --required '${{ steps.selection.outputs.required }}'
+      - name: Preserve selective reports
+        if: always() && github.event_name == 'pull_request_target' && steps.selection.outputs.required != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: raw-feedback-${{ github.run_id }}
+          path: ${{ runner.temp }}/apxTest-feedback/
+          if-no-files-found: warn
       - name: Execute required native suites
         run: |
           if test '${{ github.event_name }}' = workflow_dispatch && test '${{ inputs.mode }}' = selective; then
@@ -186,6 +204,27 @@ jobs:
           trust: ${{ runner.temp }}/trust.json
           origin: ${{ env.APXTEST_EXPECTED_ORIGIN }}
           required: ${{ needs.oracle.outputs.required }}
+      - name: Download selective PR evidence
+        if: github.event_name == 'pull_request_target' && needs.oracle.outputs.feedback != ''
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093a
+        with:
+          name: raw-feedback-${{ github.run_id }}
+          path: ${{ runner.temp }}/apxTest-feedback
+      - name: Sign selective PR evidence
+        if: github.event_name == 'pull_request_target' && needs.oracle.outputs.feedback != ''
+        env:
+          APXTEST_SIGNING_KEY: ${{ secrets.APXTEST_SIGNING_KEY }}
+        run: node controller/platform/sign.cjs "$RUNNER_TEMP/apxTest-feedback/evidence.json"
+      - name: Verify selective evidence with same reusable action
+        if: github.event_name == 'pull_request_target' && needs.oracle.outputs.feedback != ''
+        uses: ./controller/action
+        with:
+          evidence: ${{ runner.temp }}/apxTest-feedback/evidence.json
+          root: ${{ github.workspace }}/candidate
+          policy: ${{ needs.oracle.outputs.controller }}
+          trust: ${{ runner.temp }}/trust.json
+          origin: ${{ env.APXTEST_EXPECTED_ORIGIN }}
+          required: ${{ needs.oracle.outputs.feedback }}
       - name: Preserve authenticated acceptance evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

@@ -8,7 +8,7 @@ async function main(){
  const root=process.env.APXTEST_ROOT||process.cwd();
  if(op==='verify'){
   if(!opts.evidence)throw Error('--evidence is required');const e=core.read(opts.evidence);
-  const required=opts.required?opts.required.split(','):process.env.APXTEST_REQUIRED?process.env.APXTEST_REQUIRED.split(','):e.selection?.all?undefined:e.selection?.suites;
+  const required=opts.required?opts.required.split(','):process.env.APXTEST_REQUIRED?process.env.APXTEST_REQUIRED.split(','):undefined;
   const result=core.verify(path.resolve(opts.evidence),{root,enforce:!!opts.enforce,trust:process.env.APXTEST_TRUST,expectedOrigin:process.env.APXTEST_EXPECTED_ORIGIN?JSON.parse(process.env.APXTEST_EXPECTED_ORIGIN):null,required});
   console.log(result.accepted?'ACCEPT: '+result.assurance:'REJECT: '+result.reasons.join('; '));if(!result.accepted){console.log('Rerun: '+result.rerun);process.exitCode=1;}return;
  }
@@ -24,7 +24,7 @@ async function main(){
  fs.mkdirSync(out,{recursive:true});if(fs.existsSync(path.join(out,'evidence.json')))throw Error('Evidence already exists; choose a fresh output directory');
  const started=new Date().toISOString(),runId=crypto.randomUUID();
  const result=await require('../lib/oracle.cjs').runNative(ctx,sel,out),afterInputs=core.snapshot(ctx,sel.suites);
- const evidence={format:1,runId,started,finished:new Date().toISOString(),policy:{revision:ctx.revision,sha256:ctx.policyHash},selection:sel,inputs:sel.inputs,afterInputs,freshness:core.equal(sel.inputs,afterInputs),...result};
+ const evidence={format:1,runId,started,finished:new Date().toISOString(),policy:{revision:ctx.revision,sha256:ctx.policyHash},selection:sel,inputs:sel.inputs,afterInputs,freshness:core.equal(sel.inputs,afterInputs),...result,artifacts:{'execution.log':core.hash(fs.readFileSync(path.join(out,'execution.log')))}};
  if(!evidence.freshness)evidence.exitStatus=1;
  fs.writeFileSync(path.join(out,'evidence.json'),JSON.stringify(evidence,null,2)+'\n');
  console.log(fs.readFileSync(path.join(out,'execution.log'),'utf8'));console.log('Evidence: '+path.join(out,'evidence.json'));process.exitCode=evidence.exitStatus;
