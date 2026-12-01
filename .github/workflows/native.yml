@@ -243,6 +243,7 @@ jobs:
         run: |
           APXTEST_PREPARED_JSON="$RUNNER_TEMP/prepared-repeat.json" node bin/apxTest.cjs run --all --out "$RUNNER_TEMP/repeat-apxTest"
           node bin/apxTest.cjs verify --evidence "$RUNNER_TEMP/repeat-apxTest/evidence.json"
+          node platform/native.cjs assert-retained | tee result/retained-after-final-tests.txt
       - name: Preserve native source history and reports
         if: always()
         run: |

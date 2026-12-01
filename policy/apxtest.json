@@ -12,7 +12,8 @@
     ".testignore",
     "toolchain.json",
     "test/",
-    ".gitignore"
+    ".gitignore",
+    ".dbtools/"
   ],
   "suites": {
     "e5": {
