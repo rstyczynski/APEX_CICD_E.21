@@ -3,7 +3,7 @@ const {test}=require('node:test'),assert=require('node:assert/strict'),{producti
 function connection(ddl,grants=[]){return {async execute(sql,args){
  if(sql==='select user from dual')return {rows:[['SCHEMA_A']]};
  if(sql.includes('from user_objects'))return {rows:[['T','TABLE','VALID','N']]};
- if(sql.includes('dbms_metadata.open')){assert(sql.includes('REMAP_SCHEMA'));return {outBinds:{ddl}};}
+ if(sql.includes('dbms_metadata.open')){assert(sql.includes('REMAP_SCHEMA'));return {outBinds:{ddl:JSON.stringify([ddl])}};}
  if(sql.includes('from user_tab_privs_made'))return {rows:grants};
  return {rows:[]};
 }};}
