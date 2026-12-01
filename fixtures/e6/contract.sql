@@ -11,7 +11,7 @@ create or replace package body greeting_contract as
   if trim(p_text) is null or length(trim(p_text))>100 then
    raise_application_error(-20410,'Greeting text must contain 1 to 100 characters.');
   end if;
-  return 'Hello '||trim(p_text)||p_suffix;
+  return 'Broken '||trim(p_text)||p_suffix;
  end;
  function hello(p_name varchar2) return varchar2 is
  begin
