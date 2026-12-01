@@ -85,7 +85,7 @@ jobs:
           test -n "$required"
           echo "required=$required" >> "$GITHUB_OUTPUT"
       - name: Prepare disposable host capacity
-        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+        run: df -h
       - name: Start isolated Oracle database
         run: |
           docker run -d --name e21-db -e ORACLE_RANDOM_PASSWORD=yes -p 127.0.0.1:1521:1521 --health-cmd healthcheck.sh --health-interval 10s --health-timeout 5s --health-retries 40 gvenzl/oracle-free@sha256:3251b285857ba46166279bcf9d4d00c0628335021bd2d0362dedf8b397e76eb5
