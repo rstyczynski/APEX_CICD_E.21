@@ -51,3 +51,17 @@ for(const flag of ['--assume-unchanged','--skip-worktree'])for(const kind of ['c
 });
 test('index-only change is rejected even after worktree restored',()=>{const f=fixture(),p=path.join(f.root,'app/api.sql');fs.writeFileSync(p,'staged');c.git(f.root,'add','app/api.sql');fs.writeFileSync(p,'source');assert(c.selection(f.ctx,{all:true}).dirty.includes('app/api.sql'));assert.equal(check(f).accepted,false);});
 test('recorded evidence must match its original committed inputs',()=>{const f=fixture();f.e.selection.candidate='0'.repeat(40);f.save();assert.equal(check(f).accepted,false);});
+
+test('new scoped broken symlink participates in run, verify and action membership',()=>{
+ const f=fixture(),file='app/new-broken.sql';fs.symlinkSync('absent-source.sql',path.join(f.root,file));
+ assert.equal(fs.existsSync(path.join(f.root,file)),false);assert.equal(fs.lstatSync(path.join(f.root,file)).isSymbolicLink(),true);
+ const sel=c.selection(f.ctx,{base:f.revision});assert.deepEqual(sel.suites,['e5']);assert(sel.dirty.includes(file));assert(sel.inputs.some(x=>x.path===file&&x.mode==='120000'&&x.sha256===c.hash('absent-source.sql')));
+ assert.equal(check(f).accepted,false);const a=action({evidence:f.file,root:f.root,policy:f.revision,required:'e5',origin:'null'});assert.equal(a.accepted,false);assert(a.reasons.some(x=>x.includes('Relevant input paths/modes/contents changed')));
+ const run=require('node:child_process').spawnSync(process.execPath,[path.resolve(__dirname,'../bin/apxTest.cjs'),'run','--all','--out',path.join(f.out,'not-run')],{encoding:'utf8',env:{...process.env,APXTEST_ROOT:f.root,APXTEST_POLICY_COMMIT:f.revision}});assert.equal(run.status,1);assert.match(run.stderr,/Commit relevant/);assert(!fs.existsSync(path.join(f.out,'not-run')));
+});
+test('committed broken symlink hashes link bytes and detects hidden retargeting',()=>{
+ const f=fixture(),file='app/committed-link.sql',p=path.join(f.root,file);fs.symlinkSync('absent-source.sql',p);commit(f);
+ const sel=c.selection(f.ctx,{all:true});assert.deepEqual(sel.dirty,[]);assert.deepEqual(sel.inputs,c.committedSnapshot(f.ctx,['e5'],sel.candidate));
+ f.e.selection=sel;f.e.inputs=sel.inputs;f.e.afterInputs=sel.inputs;f.save();assert.equal(check(f).accepted,true);
+ c.git(f.root,'update-index','--assume-unchanged',file);fs.unlinkSync(p);fs.symlinkSync('different-absent.sql',p);assert.equal(c.git(f.root,'diff','--name-only','HEAD').trim(),'');assert(c.dirty(f.ctx,['e5']).includes(file));assert.equal(check(f).accepted,false);
+});
