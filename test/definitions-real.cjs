@@ -1,7 +1,7 @@
 'use strict';
 // Real Oracle DDL challenges, not synthetic reports or a schema deployment engine.
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),crypto=require('node:crypto'),assert=require('node:assert/strict'),db=require('oracledb');
-const core=require('../lib/core.cjs'),{admin,executeSources}=require('../lib/oracle.cjs'),{productionDigest,definitions}=require('../lib/definitions.cjs');
+const core=require('../lib/core.cjs'),{admin,executeSources}=require('../lib/oracle.cjs'),{productionDigest,definitions,definitionHash}=require('../lib/definitions.cjs');
 async function main(){
  const root=process.env.APXTEST_ROOT||path.resolve(__dirname,'..'),ctx=core.context(root),sel=core.selection(ctx,{all:true});if(sel.dirty.length)throw Error('Committed challenge source required');
  const hosted=!process.env.APXTEST_DRIFT_LOCAL,out=path.resolve(process.env.APXTEST_DRIFT_OUT||'result/definition-challenges');fs.mkdirSync(out,{recursive:true});
@@ -19,7 +19,7 @@ async function main(){
     const c=await db.getConnection({user:schema,password:pw,connectString:process.env.APXTEST_CONNECT||'127.0.0.1:1521/FREEPDB1'});connections.push(c);
     const cfg=ctx.policy.suites[suite];await executeSources(c,ctx.root,cfg.install.filter(f=>!cfg.testFiles.includes(f)));pair.push(c);
    }
-   const baseline=await definitions(pair[0]),expected=core.hash(JSON.stringify(baseline));assert.equal(await productionDigest(pair[1]),expected,'separate native source installations must match');
+   const baseline=await definitions(pair[0]),expected=definitionHash(baseline);assert.equal(await productionDigest(pair[1]),expected,'separate native source installations must match');
    fs.writeFileSync(path.join(out,suite+'-independent-baseline.json'),JSON.stringify({source:sel.candidate,definition:baseline,sha256:expected},null,2)+'\n');
    suites[suite]={schema:made[made.length-1],password:pw,connect:process.env.APXTEST_CONNECT||'127.0.0.1:1521/FREEPDB1',archiveSha256:'local direct committed-source install',expectedDefinition:expected};
   }

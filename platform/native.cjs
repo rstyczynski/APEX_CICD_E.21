@@ -1,7 +1,7 @@
 'use strict';
 // One native qualification fixture operation per named Actions step.
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),db=require('oracledb');
-const core=require('../lib/core.cjs'),{hash,git}=core,{admin,executeSources}=require('../lib/oracle.cjs'),{productionDigest,definitions}=require('../lib/definitions.cjs');
+const core=require('../lib/core.cjs'),{hash,git}=core,{admin,executeSources}=require('../lib/oracle.cjs'),{productionDigest,definitions,definitionHash}=require('../lib/definitions.cjs');
 const mode=process.argv[2],tmp=process.env.RUNNER_TEMP,root=process.env.APXTEST_ROOT||path.resolve(__dirname,'..'),file=path.join(tmp,'native-private.json'),schemas={e5:'E21_E5',e6:'E21_E6'};
 async function create(pw){for(const schema of Object.values(schemas)){
  const result=admin(`create user ${schema} identified by "${pw}" quota 100m on users;\ngrant create session,create table,create procedure,create view,create trigger,create synonym,create sequence to ${schema};\nbegin apex_instance_admin.add_schema(p_workspace=>'E21_APP',p_schema=>'${schema}');end;\n/\nbegin for r in (select object_name from dba_objects where owner='UT3' and object_type in ('PACKAGE','TYPE') and status='VALID') loop execute immediate 'grant execute on UT3.'||r.object_name||' to ${schema}';end loop;end;\n/`);if(/^\s*(ORA-|PLS-|SP2-)/m.test(result))throw Error(result);
@@ -18,7 +18,7 @@ async function main(){
   const phase=process.argv[3];if(!['fresh','upgrade'].includes(phase))throw Error('Invalid baseline phase');
   const ctx=core.context(root),sel=core.selection(ctx,{all:true});if(sel.dirty.length)throw Error('Baseline source is not committed');
   const target=path.resolve('result/source-baseline-'+phase+'.json');if(fs.existsSync(target))throw Error('Independent baseline already frozen');
-  const suites={};for(const [suite,schema]of Object.entries(schemas)){const c=await connect(schema);try{const definition=await definitions(c);suites[suite]={sha256:hash(JSON.stringify(definition)),definition};}finally{await c.close();}}
+  const suites={};for(const [suite,schema]of Object.entries(schemas)){const c=await connect(schema);try{const definition=await definitions(c);suites[suite]={sha256:definitionHash(definition),definition};}finally{await c.close();}}
   fs.writeFileSync(target,JSON.stringify({method:'independent committed-source authoring before native deployment',source:sel.candidate,inputs:sel.inputs,sourceExportCommit:git(path.join(tmp,'native'),'rev-parse','HEAD').trim(),phase,suites},null,2)+'\n',{flag:'wx'});
  }
  else if(mode==='manifest'){
