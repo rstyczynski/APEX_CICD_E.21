@@ -2,6 +2,7 @@ create or replace package test_secure_greetings as
  --%suite(Secure greeting requests)
  --%suitepath(e6.requests)
  --%rollback(manual)
+
  --%beforeeach
  procedure setup;
  --%aftereach
@@ -66,6 +67,7 @@ create or replace package test_secure_transactions as
  --%suite(Caller transaction ownership)
  --%suitepath(e6.requests)
  --%rollback(manual)
+
  --%beforeeach
  procedure setup;
  --%aftereach

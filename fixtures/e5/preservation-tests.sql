@@ -1,6 +1,7 @@
 create or replace package test_entry_preservation as
  --%suite(Rejected operations preserve existing rows)
  --%suitepath(e5.entries)
+
  --%test(Sentinel remains after blank rejection)
  procedure preserves_sentinel;
 end;
