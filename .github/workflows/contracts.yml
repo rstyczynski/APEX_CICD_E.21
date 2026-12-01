@@ -18,7 +18,7 @@ jobs:
   equivalent:
     strategy:
       matrix:
-        variant: [valid, stale, tampered, incomplete]
+        variant: [valid, stale, tampered, incomplete, unauthorized]
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout approved verifier
@@ -64,10 +64,11 @@ jobs:
           VARIANT: ${{ matrix.variant }}
         run: |
           node - <<'JS'
-          const fs=require('node:fs'),path=require('node:path'),dir=path.join(process.env.RUNNER_TEMP,'apxTest');
+          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),dir=path.join(process.env.RUNNER_TEMP,'apxTest');
           if(process.env.VARIANT==='stale')fs.appendFileSync('candidate/fixtures/e6/api.sql','\n-- changed relevant source\n');
           if(process.env.VARIANT==='tampered')fs.appendFileSync(path.join(dir,'e5-junit.xml'),'tampered');
           if(process.env.VARIANT==='incomplete'){const p=path.join(dir,'evidence.json'),e=JSON.parse(fs.readFileSync(p));delete e.results.e6;fs.writeFileSync(p,JSON.stringify(e));}
+          if(process.env.VARIANT==='unauthorized'){const p=path.join(dir,'evidence.json'),s=p+'.signature.json',sig=JSON.parse(fs.readFileSync(s)),key=crypto.generateKeyPairSync('ed25519').privateKey;sig.signature=crypto.sign(null,Buffer.from(JSON.stringify(sig.origin)+'\n'+crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')),key).toString('base64');fs.writeFileSync(s,JSON.stringify(sig));}
           JS
       - name: CLI verification decision
         id: cli

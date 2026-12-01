@@ -4,7 +4,7 @@
   "private": true,
   "description": "Native utPLSQL selection and evidence glue",
   "bin": {
-    "apxTest": "bin/apxTest.cjs"
+    "apxTest": "bin/apxTest"
   },
   "engines": {
     "node": "^24.0.0 || ^26.0.0"
