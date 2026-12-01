@@ -45,7 +45,7 @@ for(const flag of ['--assume-unchanged','--skip-worktree'])for(const kind of ['c
  const sel=c.selection(f.ctx,{base:f.revision});assert.deepEqual(sel.suites,['e5']);assert(sel.dirty.includes('app/api.sql'));
  // Even forged local feedback with current working bytes must disagree with its recorded commit.
  f.e.inputs=sel.inputs;f.e.afterInputs=sel.inputs;f.save();assert.equal(check(f).accepted,false);
- const a=action({evidence:f.file,root:f.root,policy:f.revision,required:'e5',origin:'null'});assert.equal(a.accepted,false);
+ const a=action({evidence:f.file,root:f.root,policy:f.revision,required:'e5',origin:'null'});assert.equal(a.accepted,false);assert(a.reasons.some(r=>r.includes('recorded committed source')));
  const run=require('node:child_process').spawnSync(process.execPath,[path.resolve(__dirname,'../bin/apxTest.cjs'),'run','--all','--out',path.join(f.out,'not-run')],{encoding:'utf8',env:{...process.env,APXTEST_ROOT:f.root,APXTEST_POLICY_COMMIT:f.revision}});
  assert.equal(run.status,1);assert.match(run.stderr,/Commit relevant/);assert(!fs.existsSync(path.join(f.out,'not-run')));
 });
