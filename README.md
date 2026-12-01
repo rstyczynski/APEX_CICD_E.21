@@ -50,3 +50,5 @@ JavaScript contracts run with npm test. test/definitions-real.cjs challenges con
 Observed Oracle object validity is retained in the metadata record separately. GRANT/REVOKE may invalidate unchanged dependent PL/SQL, so logical identity excludes that transient status. Native compilation and actual utPLSQL execution must still succeed.
 
 The qualified native example disables SQLcl export formatting through the native project configuration to preserve source text identity. It excludes only the exact SQLcl DATABASECHANGELOG bookkeeping tables and DATABASECHANGELOG_ACTIONS_TRG trigger and DATABASECHANGELOG_DETAILS view. Default-formatted packages require separate source-baseline qualification and are conservatively refused if their metadata differs; the utility does not parse or normalize arbitrary SQL semantics.
+
+Scoped symbolic-link identity includes its own path, mode and link bytes, including dangling links. A new untracked dangling link is a relevant membership change; hidden retargeting is also refused. Filesystem lstat errors other than a missing path propagate rather than silently dropping an input.
