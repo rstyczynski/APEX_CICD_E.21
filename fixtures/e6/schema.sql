@@ -18,4 +18,3 @@ create table greeting_audit (
  primary key (country_code,request_key),
  foreign key (country_code,request_key) references greeting_requests(country_code,request_key)
 );
-create table caller_markers(value varchar2(100));
