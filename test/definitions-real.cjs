@@ -28,6 +28,7 @@ async function main(){
  fs.writeFileSync(privateFile,JSON.stringify(prepared),{mode:0o600});
  const trials=[
   ['e5','check',"alter table hello_entries disable constraint hello_text_valid","alter table hello_entries enable constraint hello_text_valid"],
+  ['e5','check-expression',["alter table hello_entries drop constraint hello_text_valid","alter table hello_entries add constraint hello_text_valid check(length(trim(entry_text)) between 1 and 99)"],["alter table hello_entries drop constraint hello_text_valid","alter table hello_entries add constraint hello_text_valid check(length(trim(entry_text)) between 1 and 100)"]],
   ['e5','default',"alter table hello_entries modify active default 'N'","alter table hello_entries modify active default 'Y'"],
   ['e5','grant',"grant select on hello_entries to public","revoke select on hello_entries from public"],
   ['e5','column-grant',"grant update(entry_text) on hello_entries to public","revoke update on hello_entries from public"],
@@ -39,7 +40,7 @@ async function main(){
  for(const [suite,type,sql,restore]of trials){await trial(suite,type,sql,restore);}
  for(const suite of ['e5','e6']){
   const p=prepared.suites[suite],c=await db.getConnection({user:p.schema,password:p.password,connectString:p.connect});connections.push(c);
-  const rows=(await c.execute("select constraint_name,table_name,constraint_type from user_constraints where constraint_type in ('P','R') order by table_name,constraint_type")).rows;
+  const rows=(await c.execute("select constraint_name,table_name,constraint_type from user_constraints where constraint_type in ('P','R') or (constraint_type='C' and upper(search_condition_vc) not like '%IS NOT NULL%') order by table_name,constraint_type")).rows;
   // Every E.5/E.6 primary and foreign key is challenged; restoration uses its actual native name.
   for(const [name,table,type]of rows){if(!/^[A-Z0-9_]+$/.test(name+table))throw Error('Unsafe constraint identifier');await trial(suite,type+'-'+table,`alter table ${table} disable constraint ${name} cascade`,`alter table ${table} enable constraint ${name}`);}
   // Disabling a referenced PK CASCADE disables the FK too; restore every key after each trial below.
@@ -49,7 +50,7 @@ async function main(){
   try{
    const expected=p.expectedDefinition;assert.equal(await productionDigest(c),expected,'clean/restored target mismatch '+suite+' '+name);
    const shape=JSON.stringify((await c.execute("select name,type,line,text from user_source where type in ('PACKAGE','PACKAGE BODY') order by name,type,line")).rows)+JSON.stringify((await c.execute('select table_name,column_name,data_type,data_length from user_tab_columns order by table_name,column_id')).rows);
-   await c.execute(sql);
+   for(const statement of [sql].flat())await c.execute(statement);
    try{
     assert.notEqual(await productionDigest(c),expected,'drift escaped native metadata '+name);
     assert.equal(JSON.stringify((await c.execute("select name,type,line,text from user_source where type in ('PACKAGE','PACKAGE BODY') order by name,type,line")).rows)+JSON.stringify((await c.execute('select table_name,column_name,data_type,data_length from user_tab_columns order by table_name,column_id')).rows),shape,'challenge changed package bodies or column names/types');
@@ -59,7 +60,7 @@ async function main(){
     assert.equal(result.exitStatus,1);assert.equal(result.databaseMatch,false);assert.equal(result.cleanup,true);assert.match(fs.readFileSync(path.join(target,'execution.log'),'utf8'),/mismatch independent committed-source baseline/);
     receipts.push({suite,name,expected,rejected:true,unchangedPackagesAndColumnTypes:true});
    }finally{
-    await c.execute(restore);
+    for(const statement of [restore].flat())await c.execute(statement);
     const disabled=(await c.execute("select table_name,constraint_name from user_constraints where status='DISABLED' and constraint_type='R'")).rows;
     for(const [table,key]of disabled)await c.execute(`alter table "${table}" enable constraint "${key}"`);
    }
