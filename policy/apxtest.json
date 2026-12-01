@@ -12,7 +12,9 @@
     ".testignore",
     "toolchain.json",
     "test/",
-    ".gitignore"
+    ".gitignore",
+    ".dbtools/",
+    "src/"
   ],
   "suites": {
     "e5": {
@@ -35,6 +37,10 @@
         "E5_TEST.TEST_HELLO_ENTRY_API.REJECTS_LONG",
         "E5_TEST.TEST_HELLO_ENTRY_API.REJECTS_ACTIVE",
         "E5_TEST.TEST_ENTRY_PRESERVATION.PRESERVES_SENTINEL"
+      ],
+      "testFiles": [
+        "fixtures/e5/tests.sql",
+        "fixtures/e5/preservation-tests.sql"
       ]
     },
     "e6": {
@@ -48,6 +54,7 @@
         "fixtures/e6/schema.sql",
         "fixtures/e6/contract.sql",
         "fixtures/e6/api.sql",
+        "fixtures/e6/test-support.sql",
         "fixtures/e6/fault.sql",
         "fixtures/e6/tests.sql"
       ],
@@ -59,8 +66,26 @@
         "E6_TEST.TEST_SECURE_GREETINGS.DENIED",
         "E6_TEST.TEST_SECURE_GREETINGS.DUPLICATE_REQUEST",
         "E6_TEST.TEST_SECURE_TRANSACTIONS.SECOND_WRITE_FAILURE",
-        "E6_TEST.TEST_SECURE_TRANSACTIONS.CALLER_ROLLBACK"
+        "E6_TEST.TEST_SECURE_TRANSACTIONS.CALLER_ROLLBACK",
+        "E6_TEST.TEST_SECURE_GREETINGS.WRONG_APPLICATION"
+      ],
+      "testFiles": [
+        "fixtures/e6/test-support.sql",
+        "fixtures/e6/fault.sql",
+        "fixtures/e6/tests.sql"
       ]
     }
+  },
+  "supportedTools": {
+    "utPLSQL": [
+      "v3.1.14.4197-develop",
+      "v.3.2.3.4508"
+    ],
+    "oracle": [
+      "23.26.3.0.0"
+    ],
+    "apex": [
+      "24.2.0"
+    ]
   }
 }
