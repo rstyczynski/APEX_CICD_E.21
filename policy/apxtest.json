@@ -73,5 +73,17 @@
         "fixtures/e6/tests.sql"
       ]
     }
+  },
+  "supportedTools": {
+    "utPLSQL": [
+      "v3.1.14.4197-develop",
+      "v.3.2.3.4508"
+    ],
+    "oracle": [
+      "23.26.3.0.0"
+    ],
+    "apex": [
+      "24.2.0"
+    ]
   }
 }
