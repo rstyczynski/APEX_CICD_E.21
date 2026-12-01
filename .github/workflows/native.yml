@@ -115,11 +115,15 @@ jobs:
           project export -schemas E21_E5,E21_E6
           SQL
           git add .
-          git commit -m 'feat: committed E5 and E6 APIs'
+          cp -R "$GITHUB_WORKSPACE/candidate/fixtures" .
+          cp -R "$GITHUB_WORKSPACE/candidate/policy" .
+          cp "$GITHUB_WORKSPACE/candidate/.testignore" "$GITHUB_WORKSPACE/candidate/toolchain.json" .
+          git add .
+          git commit -m 'feat: committed E5 and E6 APIs and native tests'
       - name: Developer apxTest before native staging
         run: |
-          node bin/apxTest.cjs run --all --out "$RUNNER_TEMP/developer-apxTest"
-          node bin/apxTest.cjs verify --evidence "$RUNNER_TEMP/developer-apxTest/evidence.json"
+          APXTEST_ROOT="$RUNNER_TEMP/native" APXTEST_POLICY_REPO="$GITHUB_WORKSPACE" node bin/apxTest.cjs run --all --out "$RUNNER_TEMP/developer-apxTest"
+          APXTEST_ROOT="$RUNNER_TEMP/native" APXTEST_POLICY_REPO="$GITHUB_WORKSPACE" node bin/apxTest.cjs verify --evidence "$RUNNER_TEMP/developer-apxTest/evidence.json"
         env:
           APXTEST_UT_OWNER: UT3
       - name: Stage initial native changes
