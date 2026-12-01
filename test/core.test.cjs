@@ -38,3 +38,16 @@ const fs=require('fs'),crypto=require('crypto'),a=process.argv.slice(2),file=a[2
 });
 
 test('renames report deletion and addition under immutable baseline',()=>{const f=fixture();fs.renameSync(path.join(f.root,'app/api.sql'),path.join(f.root,'app/renamed.sql'));commit(f);const sel=c.selection(f.ctx,{base:f.revision});assert.deepEqual(sel.changed.map(x=>[x.status,x.path]),[['D','app/api.sql'],['A','app/renamed.sql']]);assert.equal(sel.changed[0].matches[0].rules[0].location,'policy/apxtest.json#/suites/e5/scope/0');});
+
+for(const flag of ['--assume-unchanged','--skip-worktree'])for(const kind of ['content','mode','deletion'])test('direct committed comparison catches '+flag+' '+kind,()=>{
+ const f=fixture(),p=path.join(f.root,'app/api.sql');c.git(f.root,'update-index',flag,'app/api.sql');
+ if(kind==='content')fs.appendFileSync(p,'hidden');if(kind==='mode')fs.chmodSync(p,0o755);if(kind==='deletion')fs.unlinkSync(p);
+ const sel=c.selection(f.ctx,{base:f.revision});assert.deepEqual(sel.suites,['e5']);assert(sel.dirty.includes('app/api.sql'));
+ // Even forged local feedback with current working bytes must disagree with its recorded commit.
+ f.e.inputs=sel.inputs;f.e.afterInputs=sel.inputs;f.save();assert.equal(check(f).accepted,false);
+ const a=action({evidence:f.file,root:f.root,policy:f.revision,required:'e5',origin:'null'});assert.equal(a.accepted,false);
+ const run=require('node:child_process').spawnSync(process.execPath,[path.resolve(__dirname,'../bin/apxTest.cjs'),'run','--all','--out',path.join(f.out,'not-run')],{encoding:'utf8',env:{...process.env,APXTEST_ROOT:f.root,APXTEST_POLICY_COMMIT:f.revision}});
+ assert.equal(run.status,1);assert.match(run.stderr,/Commit relevant/);assert(!fs.existsSync(path.join(f.out,'not-run')));
+});
+test('index-only change is rejected even after worktree restored',()=>{const f=fixture(),p=path.join(f.root,'app/api.sql');fs.writeFileSync(p,'staged');c.git(f.root,'add','app/api.sql');fs.writeFileSync(p,'source');assert(c.selection(f.ctx,{all:true}).dirty.includes('app/api.sql'));assert.equal(check(f).accepted,false);});
+test('recorded evidence must match its original committed inputs',()=>{const f=fixture();f.e.selection.candidate='0'.repeat(40);f.save();assert.equal(check(f).accepted,false);});
