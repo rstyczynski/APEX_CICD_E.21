@@ -8,12 +8,17 @@ on:
       candidate:
         description: Independently recorded tested immutable candidate
         required: true
+      workflow_sha:
+        description: Independently recorded signer workflow source commit
+        required: true
       controller:
         description: Independently recorded approved immutable controller
         required: true
 permissions:
   contents: read
   actions: read
+  attestations: write
+  id-token: write
 jobs:
   equivalent:
     strategy:
@@ -57,19 +62,30 @@ jobs:
         run: |
           test "$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_RUN" --jq .conclusion)" = success
           printf '%s' "$TRUST" > "$RUNNER_TEMP/trust.json"
-          origin=$(jq -cn --arg repository "$GITHUB_REPOSITORY" --arg workflow '.github/workflows/testing.yml' --arg controller "$CONTROLLER" --arg run "$SOURCE_RUN" --arg candidate "$CANDIDATE" '$ARGS.named')
+          origin=$(jq -cn --arg repository "$GITHUB_REPOSITORY" --arg workflow '.github/workflows/testing.yml' --arg controller "$CONTROLLER" --arg run "$SOURCE_RUN" --arg candidate "$CANDIDATE" --arg workflowSha '${{ inputs.workflow_sha }}' '$ARGS.named')
           echo "APXTEST_EXPECTED_ORIGIN=$origin" >> "$GITHUB_ENV"
       - name: Apply evidence challenge
         env:
           VARIANT: ${{ matrix.variant }}
         run: |
           node - <<'JS'
-          const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),dir=path.join(process.env.RUNNER_TEMP,'apxTest');
+          const fs=require('node:fs'),path=require('node:path'),dir=path.join(process.env.RUNNER_TEMP,'apxTest');
           if(process.env.VARIANT==='stale')fs.appendFileSync('candidate/fixtures/e6/api.sql','\n-- changed relevant source\n');
           if(process.env.VARIANT==='tampered')fs.appendFileSync(path.join(dir,'e5-junit.xml'),'tampered');
           if(process.env.VARIANT==='incomplete'){const p=path.join(dir,'evidence.json'),e=JSON.parse(fs.readFileSync(p));delete e.results.e6;fs.writeFileSync(p,JSON.stringify(e));}
-          if(process.env.VARIANT==='unauthorized'){const p=path.join(dir,'evidence.json'),s=p+'.signature.json',sig=JSON.parse(fs.readFileSync(s)),key=crypto.generateKeyPairSync('ed25519').privateKey;sig.signature=crypto.sign(null,Buffer.from(JSON.stringify(sig.origin)+'\n'+crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')),key).toString('base64');fs.writeFileSync(s,JSON.stringify(sig));}
+          if(process.env.VARIANT==='unauthorized'){const p=path.join(dir,'evidence.json'),e=JSON.parse(fs.readFileSync(p));e.runId+='-unauthorized';fs.writeFileSync(p,JSON.stringify(e));}
           JS
+      - name: Attest through unauthorized workflow identity
+        if: matrix.variant == 'unauthorized'
+        id: unauthorized
+        uses: actions/attest@badbb428b0055a04f53d6ce00bda98cf1c04e56e
+        with:
+          subject-path: ${{ runner.temp }}/apxTest/evidence.json
+      - name: Retain unauthorized native bundle
+        if: matrix.variant == 'unauthorized'
+        env:
+          BUNDLE: ${{ steps.unauthorized.outputs.bundle-path }}
+        run: cp "$BUNDLE" "$RUNNER_TEMP/apxTest/evidence.json.sigstore.json"
       - name: CLI verification decision
         id: cli
         env:
