@@ -24,7 +24,7 @@ create or replace package body hello_entry_api as
       raise_application_error(-20321, 'Active must be Y or N.');
     end if;
     insert into hello_entries(entry_text, active)
-      values (trim(p_text), p_active) returning entry_id into p_id;
+      values (p_text, p_active) returning entry_id into p_id;
   end;
 end hello_entry_api;
 /
