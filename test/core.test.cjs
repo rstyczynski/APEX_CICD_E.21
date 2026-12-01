@@ -59,9 +59,20 @@ test('new scoped broken symlink participates in run, verify and action membershi
  assert.equal(check(f).accepted,false);const a=action({evidence:f.file,root:f.root,policy:f.revision,required:'e5',origin:'null'});assert.equal(a.accepted,false);assert(a.reasons.some(x=>x.includes('Relevant input paths/modes/contents changed')));
  const run=require('node:child_process').spawnSync(process.execPath,[path.resolve(__dirname,'../bin/apxTest.cjs'),'run','--all','--out',path.join(f.out,'not-run')],{encoding:'utf8',env:{...process.env,APXTEST_ROOT:f.root,APXTEST_POLICY_COMMIT:f.revision}});assert.equal(run.status,1);assert.match(run.stderr,/Commit relevant/);assert(!fs.existsSync(path.join(f.out,'not-run')));
 });
-test('committed broken symlink hashes link bytes and detects hidden retargeting',()=>{
- const f=fixture(),file='app/committed-link.sql',p=path.join(f.root,file);fs.symlinkSync('absent-source.sql',p);commit(f);
- const sel=c.selection(f.ctx,{all:true});assert.deepEqual(sel.dirty,[]);assert.deepEqual(sel.inputs,c.committedSnapshot(f.ctx,['e5'],sel.candidate));
- f.e.selection=sel;f.e.inputs=sel.inputs;f.e.afterInputs=sel.inputs;f.save();assert.equal(check(f).accepted,true);
- c.git(f.root,'update-index','--assume-unchanged',file);fs.unlinkSync(p);fs.symlinkSync('different-absent.sql',p);assert.equal(c.git(f.root,'diff','--name-only','HEAD').trim(),'');assert(c.dirty(f.ctx,['e5']).includes(file));assert.equal(check(f).accepted,false);
+function refusesCommittedLink(f,file){
+ assert.throws(()=>c.selection(f.ctx,{all:true}),new RegExp('Unsupported scoped Git mode 120000: '+file));
+ const {spawnSync}=require('node:child_process'),out=path.join(f.out,'must-not-run'),head=c.git(f.root,'rev-parse','HEAD').trim();
+ const run=spawnSync(process.execPath,[path.resolve(__dirname,'../bin/apxTest.cjs'),'run','--all','--out',out],{encoding:'utf8',env:{...process.env,APXTEST_ROOT:f.root,APXTEST_POLICY_COMMIT:f.revision}});
+ assert.equal(run.status,1);assert.match(run.stderr,/Unsupported scoped Git mode 120000/);assert(!fs.existsSync(out));assert.equal(c.git(f.root,'rev-parse','HEAD').trim(),head);
+ const wrapped=spawnSync(process.execPath,[path.resolve(__dirname,'../action/index.cjs')],{encoding:'utf8',env:{...process.env,INPUT_EVIDENCE:f.file,INPUT_ROOT:f.root,INPUT_POLICY:f.revision,INPUT_REQUIRED:'e5',INPUT_ORIGIN:'null'}});
+ assert.equal(wrapped.status,1);assert.match(wrapped.stderr,/Unsupported scoped Git mode 120000/);
+}
+test('committed scoped file symlinks are refused rather than trusting unbound target bytes',()=>{
+ const f=fixture(),file='app/committed-link.sql';fs.symlinkSync('../README.md',path.join(f.root,file));commit(f);refusesCommittedLink(f,file);
+});
+test('scope directory boundary includes and refuses a committed directory symlink',()=>{
+ const f=fixture();fs.mkdirSync(path.join(f.root,'docs'));fs.renameSync(path.join(f.root,'app'),path.join(f.root,'docs/app'));fs.symlinkSync('docs/app',path.join(f.root,'app'));commit(f);
+ fs.appendFileSync(path.join(f.root,'docs/app/api.sql'),'uncommitted production bytes outside the declared scope');
+ assert.equal(fs.lstatSync(path.join(f.root,'app/api.sql')).isSymbolicLink(),false);assert.equal(fs.lstatSync(path.join(f.root,'app')).isSymbolicLink(),true);
+ refusesCommittedLink(f,'app');
 });
