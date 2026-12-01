@@ -1,0 +1,4 @@
+# Selection-only exclusions, using Git ignore syntax, including tracked files.
+*.md
+docs/
+test/
