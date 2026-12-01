@@ -48,7 +48,9 @@ async function main(){
  async function trial(suite,name,sql,restore){
   const p=prepared.suites[suite],c=await db.getConnection({user:p.schema,password:p.password,connectString:p.connect});
   try{
-   const expected=p.expectedDefinition;assert.equal(await productionDigest(c),expected,'clean/restored target mismatch '+suite+' '+name);
+   const expected=p.expectedDefinition;
+   fs.writeFileSync(path.join(out,suite+'-observed-target.json'),JSON.stringify(await definitions(c),null,2)+'\n');
+   assert.equal(await productionDigest(c),expected,'clean/restored target mismatch '+suite+' '+name);
    const shape=JSON.stringify((await c.execute("select name,type,line,text from user_source where type in ('PACKAGE','PACKAGE BODY') order by name,type,line")).rows)+JSON.stringify((await c.execute('select table_name,column_name,data_type,data_length from user_tab_columns order by table_name,column_id')).rows);
    for(const statement of [sql].flat())await c.execute(statement);
    try{

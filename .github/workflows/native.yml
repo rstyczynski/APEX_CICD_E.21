@@ -97,6 +97,7 @@ jobs:
         run: |
           bash "$GITHUB_WORKSPACE/platform/sql.sh" native init <<'SQL'
           project init -name apxtest -schemas E21_E5,E21_E6
+          project config set -name export.format.enable -value false
           SQL
           jq -e '.sqlcl.version == "25.4.1.0"' .dbtools/project.config.json
           jq '.sqlcl.connectionName = "native"' .dbtools/project.config.json > config.json
